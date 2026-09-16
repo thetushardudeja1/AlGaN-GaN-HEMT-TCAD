@@ -3,6 +3,13 @@
 **Author:** Tushar Dudeja
 **Tool:** Synopsys Sentaurus TCAD W-2024.09 (SDE, Sentaurus Device, Sentaurus Visual) — 2D, CLI batch mode
 
+> **This is not a generic/textbook HEMT.** The device built and simulated here is a direct
+> TCAD reproduction of a real **fabricated** device — sample S2 from Razeen et al.,
+> *Vacuum* 219 (2024) 112704 — with every layer thickness, Al composition, and layout
+> dimension taken from that fabrication paper's reported structure (Fig. 1b/Fig. 8a).
+> The goal is to reproduce a device that was actually grown and measured, in TCAD, from
+> the ground up.
+
 ---
 
 ## Abstract
