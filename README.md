@@ -90,8 +90,6 @@ decks/              Sentaurus Structure Editor (sde) + Sentaurus Device (sdevice
                      parameter files, and Sentaurus Visual (svisual) TCL post-processing
                      scripts for sample S2 (final device) and the S1 exploratory iterations
 figures/             All simulation output figures (electrical, structural, band diagrams)
-reference-papers/    The two published papers this device structure and calibration
-                     reference are replicated from (see Citation below)
 ```
 
 ### Key decks (sample S2, final device)
@@ -148,7 +146,6 @@ there as sample "S1"):
 > AlGaN/GaN high electron mobility transistor structures on different substrates,"
 > *Optical Materials*, vol. 150, p. 115135, 2024. https://doi.org/10.1016/j.optmat.2024.115135
 
-Both PDFs are included under [`reference-papers/`](reference-papers/) for convenience.
-© their respective publishers (Elsevier); included here for reference/attribution only —
-all rights remain with the original authors and publisher. This repository's own content
-(TCAD decks, scripts, figures, README) is original work by Tushar Dudeja.
+Both papers are copyright their respective publisher (Elsevier); they are not redistributed
+in this repository, only cited above with DOIs. This repository's own content (TCAD decks,
+scripts, figures, README) is original work by Tushar Dudeja.
