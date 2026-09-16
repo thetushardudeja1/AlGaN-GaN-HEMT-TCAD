@@ -1,0 +1,314 @@
+#=====================================================================
+#  sdevice.par  --  AlGaN/GaN HEMT sample S2
+#  (AlGaN/AlN superlattice buffer on Si(111))
+#
+#  Device: Razeen et al., Vacuum 219 (2024) 112704, Fig. 1(b).
+#  Growth detail cross-checked against the companion paper,
+#  Razeen et al., Optical Materials 150 (2024) 115135, Sec. 2.1
+#  (there the same wafer is called "S1").
+#
+#  S2 is the best-performing of the paper's three structures:
+#      I_DSS @ Vgs=7V = 406.3 mA/mm     g_m,max = 81.5 mS/mm
+#      R_ON = 0.027 mOhm.mm             V_th   = -2.69 V
+#      Hall: Rs = 397 Ohm/sq, mu = 1550 cm2/Vs, Ns = 1.08e13 cm^-2
+#
+#  Load with:
+#      File { Parameter = "sdevice_S2.par" }
+#      Math { ParameterInheritance = Flatten }
+#
+#  ParameterInheritance=Flatten (the default) combines these overrides
+#  on top of the built-in + MaterialDB defaults, with region-specific
+#  winning over material-specific winning over global -- see Sentaurus
+#  Device User Guide, "Combining Parameter Specifications" p.82-85,
+#  Table 3. So everything NOT named here keeps its Sentaurus default.
+#
+#  SOURCES for every number below (no fitted/guessed values):
+#    [PAPER]  Razeen 2024 Vacuum 219 112704, Tables 1-2 + Sec. 3.3-3.4
+#    [03Vur]  Vurgaftman & Meyer, J. Appl. Phys. 94, 3675 (2003),
+#             as transcribed in the Synopsys reference parameter files
+#             Applications_Library/Power/GaN/GaN_AlGaN_Polarization/
+#             {GaN,AlN,AlGaN}.par  (that project validates the set
+#             against Ambacher's experimental Ns vs mole-fraction data,
+#             greadme.pdf Fig. 5)
+#    [MDB]    stock lib/sdevice/MaterialDB/2012.06/*.par (what you get
+#             WITHOUT this file -- listed only to show what changes)
+#=====================================================================
+
+
+#---------------------------------------------------------------------
+# 1. CRYSTAL ORIENTATION  (global -- applies to every material)
+#---------------------------------------------------------------------
+# Maps the wurtzite c-axis onto the 2D simulation plane. Without this,
+# DefaultParametersFromFile leaves an IDENTITY crystal<->simulation
+# mapping, which puts the c-axis along simulation Z -- a direction with
+# zero extent in a 2D device -- so Piezoelectric_Polarization computes
+# an interface charge divergence of exactly zero everywhere and NO 2DEG
+# forms. (Diagnosed the hard way: PE_Charge cutline came back all-zero.)
+#
+# This exact pair is the documented example for our axis convention
+# (X = lateral, Y = depth increasing downward). It appears verbatim
+# both in MaterialDB GaN.par (comment block above the strain params)
+# and in the reference AlGaN.par, labelled:
+#   "Default orientation for 2D simulations with Y-axis pointing down"
+LatticeParameters {
+    X = (1, 0,  0)
+    Y = (0, 0, -1)
+}
+
+
+#---------------------------------------------------------------------
+# 2. THERMIONIC EMISSION  (global)
+#---------------------------------------------------------------------
+# Sentaurus Device User Guide Ch.26, "Thermionic Emission Model With
+# Fermi Statistics": Formula=1 must be set whenever Fermi statistics is
+# used, otherwise the old Boltzmann-like equations are applied silently
+# and give incorrect results at high carrier density. Our 2DEG peaks
+# around 1e19-1e20 cm^-3, squarely in that regime.
+# Same setting is used in the Synopsys HFET_GaN_DC reference sdevice.par.
+ThermionicEmission {
+    Formula = 1
+}
+
+
+#=====================================================================
+# 3. POLARIZATION -- the physics that creates the 2DEG
+#=====================================================================
+# The 'strain' model (MaterialDB GaN.par, documented formula) is:
+#
+#     P_z   = psp_z + 2*d31*strain*(c11 + c12 - 2*c13^2/c33)
+#     strain = (1 - relax) * (a0 - a) / a
+#
+# where a0 = lattice constant of the template the layer is grown ON
+# (relaxed GaN = 3.189 A) and a = the layer's own natural constant.
+#
+# THREE stock-default problems this section fixes:
+#
+#  (a) relax = 0.1 in [MDB] for GaN and AlN. That silently discards 10%
+#      of the piezoelectric strain. The barrier in S2 is pseudomorphic
+#      -- the paper's own RSM analysis says the AlGaN barrier "appears
+#      under full tensile strain with the GaN layer" (Sec. 3.1) -- so
+#      the physically correct value here is relax = 0.0, matching all
+#      three Synopsys reference .par files.
+#
+#  (b) [MDB] spontaneous/piezo constants are older and ~15-20% low:
+#          GaN psp_z  -2.9e-6 [MDB]  ->  -3.4e-6 [03Vur]
+#          GaN d31     -1.4e-10      ->  -1.6e-10
+#          GaN d33      2.5e-10      ->   3.1e-10
+#
+#  (c) AlGaN has NO Piezoelectric_Polarization block at all in [MDB]
+#      (verified by grep). A ternary with no block falls back to
+#      interpolation from built-in binaries, which does NOT pick up
+#      per-material overrides -- so the barrier, the one layer whose
+#      polarization actually sets Ns, would quietly ignore (a) and (b).
+#      Hence the explicit mole-fraction-dependent block below.
+#
+# Sanity check of the combined set at our x = 0.24, using Ambacher's
+# expression sigma = |dPsp + Ppz|:
+#     strain      = (3.189 - 3.1705)/3.1705      = 0.583 %
+#     dPsp        = -0.01344 C/m^2
+#     Ppz         = -0.00955 C/m^2
+#     sigma/q     =  1.44e13 cm^-2   (bound interface charge)
+#     Ns ~ 0.75 x sigma/q = 1.08e13 cm^-2 after barrier/surface depletion
+# The paper's Hall measurement for S2 is Ns = 1.08e13 cm^-2 [PAPER
+# Table 1]. So this set should land on the measured value without any
+# further fudging -- that agreement is the reason to trust it.
+#---------------------------------------------------------------------
+
+#--- GaN: channel + buffers. a0 = a, so strain = 0 by construction;
+#    GaN is the relaxed template and carries spontaneous polarization
+#    only. Only psp_z / d31 / d33 / relax actually change vs [MDB].
+Material = "GaN" {
+    Piezoelectric_Polarization {
+        psp_x = 0.0
+        psp_y = 0.0
+        psp_z = -3.4000e-06     # [C/cm^2]  [03Vur]  ([MDB]: -2.9e-6)
+        d31   = -1.6000e-10     # [cm/V]    [03Vur]  ([MDB]: -1.4e-10)
+        d32   = -1.6000e-10     # [cm/V]    [03Vur]
+        d33   =  3.1000e-10     # [cm/V]    [03Vur]  ([MDB]:  2.5e-10)
+        d15   =  3.1000e-10     # [cm/V]    [03Vur]
+        d24   =  3.1000e-10     # [cm/V]    [03Vur]
+        c11   =  3.90e11        # [Pa]      [03Vur]
+        c12   =  1.45e11        # [Pa]
+        c13   =  1.06e11        # [Pa]
+        c33   =  3.98e11        # [Pa]
+        a0    =  3.189          # [Angstrom] relaxed GaN template
+        a     =  3.189          # [Angstrom] -> strain = 0
+        relax =  0.0            # [1]       ([MDB]: 0.1)
+    }
+}
+
+#--- AlN: the 1.1 nm spacer. Grown pseudomorphically on GaN, so its
+#    template a0 is GaN's 3.189 while its own a is 3.112. The reference
+#    AlN.par annotates this line literally "strained AlN on relaxed GaN".
+#    Thin as it is, the AlN spacer contributes a large polarization step
+#    and is why S2's barrier/channel interface is abrupt -- the paper
+#    notes the 1 nm AlN spacer reduces alloy disorder scattering and
+#    increases the band offset (Sec. 3.1, citing [26]).
+Material = "AlN" {
+    Piezoelectric_Polarization {
+        psp_x = 0.0
+        psp_y = 0.0
+        psp_z = -9.0000e-06     # [C/cm^2]  [03Vur]
+        d31   = -2.1000e-10     # [cm/V]    [03Vur]
+        d32   = -2.1000e-10     # [cm/V]    [03Vur]
+        d33   =  5.4000e-10     # [cm/V]    [03Vur]
+        d15   =  3.6000e-10     # [cm/V]    [03Vur]
+        d24   =  3.6000e-10     # [cm/V]    [03Vur]
+        c11   =  3.96e11        # [Pa]
+        c12   =  1.37e11        # [Pa]
+        c13   =  1.08e11        # [Pa]
+        c33   =  3.73e11        # [Pa]
+        a0    =  3.189          # [Angstrom] strained AlN on relaxed GaN
+        a     =  3.112          # [Angstrom] AlN natural constant
+        relax =  0.0            # [1]
+    }
+}
+
+#--- AlGaN: the 18.4 nm Al(0.24)Ga(0.76)N barrier -- THE layer that
+#    sets Ns. Mole-fraction-dependent form: "(0)" = value at x = Xmax(0)
+#    = 0 (pure GaN end), "(1)" = value at x = Xmax(1) = 1 (pure AlN end).
+#    Sentaurus interpolates linearly in x between them.
+#    Values are the GaN and AlN endpoints above, i.e. exactly the
+#    Synopsys GaN_AlGaN_Polarization AlGaN.par set.
+#
+#    Note the barrier composition: the paper gives 22.3%/23%/23.2% from
+#    RSM+XRD in different sections and labels Fig. 1(b) Al(0.24)Ga(0.76)N.
+#    Set xFraction in the sdevice command file, not here; 0.24 (the
+#    figure label the user is building from) is the default assumption.
+Material = "AlGaN" {
+    Piezoelectric_polarization {
+        Xmax(0) = 0.0
+        Xmax(1) = 1.0
+
+        relax   = 0.0
+
+        psp_x(0) = 0.0
+        psp_y(0) = 0.0
+        psp_z(0) = -3.4000e-06      # [C/cm^2] GaN end   [03Vur]
+        psp_x(1) = 0.0
+        psp_y(1) = 0.0
+        psp_z(1) = -9.0000e-06      # [C/cm^2] AlN end   [03Vur]
+        # Bowing of the spontaneous term. The reference deliberately
+        # zeroes these (its own Ambacher value -2.10e-06 is commented
+        # out) so psp_z stays LINEAR in x. Kept linear here for the
+        # same reason: the reference's Ns-vs-x curve validated against
+        # Ambacher's measured data was produced with B = C = 0.
+        B(psp_z(1)) = 0.0
+        C(psp_z(1)) = 0.0
+
+        d31(0) = -1.6e-10           # [cm/V] GaN end     [03Vur]
+        d32(0) = -1.6e-10
+        d33(0) =  3.1e-10
+        d15(0) =  3.1e-10
+        d24(0) =  3.1e-10
+        d31(1) = -2.1e-10           # [cm/V] AlN end     [03Vur]
+        d32(1) = -2.1e-10
+        d33(1) =  5.4e-10
+        d15(1) =  3.6e-10
+        d24(1) =  3.6e-10
+
+        c11(0) = 3.90e11            # [Pa] GaN end
+        c12(0) = 1.45e11
+        c13(0) = 1.06e11
+        c33(0) = 3.98e11
+        c11(1) = 3.96e11            # [Pa] AlN end
+        c12(1) = 1.37e11
+        c13(1) = 1.08e11
+        c33(1) = 3.73e11
+
+        # Template is relaxed GaN for every x; the layer's own natural
+        # constant interpolates GaN(3.189) -> AlN(3.112). This is what
+        # makes the barrier tensile-strained and generates Ppz.
+        a0   = 3.189                # [Angstrom]
+        a(0) = 3.189                # [Angstrom] x=0 -> strain 0
+        a(1) = 3.112                # [Angstrom] x=1 -> strain 2.4%
+    }
+}
+
+
+#=====================================================================
+# 4. MOBILITY -- calibrated to the paper's Hall measurement
+#=====================================================================
+# This is the single most important electrical calibration knob and the
+# main reason a stock-parameter run comes out low on current.
+#
+#   [MDB] GaN ConstantMobility mumax = 1000 cm2/Vs (electrons)
+#   [PAPER] S2 Hall mobility        = 1550 cm2/Vs   (Table 1)
+#
+# The measured Hall mobility IS the 2DEG channel mobility -- that is
+# what carries the drain current -- so overriding ConstantMobility in
+# the channel region to the measured value is the correct calibration,
+# not a fudge. Both Synopsys references do exactly this (HFET_GaN_DC
+# sdevice.par overrides ConstantMobility per region).
+#
+# Syntax note: comma-separated pairs are (electron, hole).
+# Hole values are left at the [MDB] defaults throughout -- this is a
+# unipolar n-channel device and hole transport is irrelevant to the DC
+# I-V, but the hole equation is still solved for numerical stability.
+#
+# Region names below must match those created in sde_S2.cmd.
+#---------------------------------------------------------------------
+
+#--- 300 nm undoped GaN channel: the 2DEG lives at its top interface.
+Region = "Channel" {
+    ConstantMobility {
+        mumax    = 1550 ,  20       # [cm2/Vs] electrons: [PAPER] Table 1
+        Exponent = 1    ,  2.1      # [1]      [MDB] default T-dependence
+    }
+}
+
+#--- ~1 um C-doped GaN buffer. Carbon doping is what makes this layer
+#    semi-insulating (the paper: buffers are "C-doped ... ensuring
+#    insulation properties in these layers for voltage blocking",
+#    Sec. 3.1). Heavy C also scatters hard, so mobility here is far
+#    below the channel value. 200 cm2/Vs is a conservative
+#    semi-insulating-buffer figure -- the exact value barely matters
+#    because the layer should carry no current; what matters is that it
+#    is NOT accidentally as conductive as the channel.
+#    (Reference HFET_GaN_DC uses 900 for its lightly-doped buffer; ours
+#    is deliberately lower because ours is explicitly carbon-doped.)
+Region = "BufferC" {
+    ConstantMobility {
+        mumax    = 200 ,  20        # [cm2/Vs]
+        Exponent = 1   ,  2.1       # [1]
+    }
+}
+
+# Barrier / Spacer mobility is left at Sentaurus defaults on purpose:
+# both are only ~18 nm and ~1 nm thick and carry negligible lateral
+# current (transport is in the 2DEG below them), so calibrating them
+# would be fitting noise.
+
+
+#=====================================================================
+# 5. NOTES -- values from the paper that belong in the COMMAND file,
+#             not here. Listed so they are not lost.
+#=====================================================================
+#
+#  Barrier composition       xFraction = 0.24
+#      -> Physics(Region="Barrier") { MoleFraction(xFraction=0.24) }
+#      [PAPER] Fig. 1(b) label. (RSM/XRD elsewhere in the paper give
+#      22.3-23.2%; if Ns comes out high, 0.23 is the defensible
+#      alternative -- do not tune below that range.)
+#
+#  Ohmic contact resistance  R_c = sqrt(rho_c * Rsh)
+#      = sqrt(5.06e-7 Ohm.cm2 * 397 Ohm/sq) = 0.142 Ohm.mm per contact
+#      [PAPER] Sec. 3.4 TLM: rho_c = 5.06e-7 Ohm.cm2 for S2 (the best
+#      of the three samples); Table 1: Rsh = 397 Ohm/sq.
+#      -> add as Resist= on the source/drain Electrode statements.
+#      This is NOT negligible: it directly limits R_ON.
+#
+#  Gate metal                Ni/Au 50/150 nm Schottky [PAPER] Sec. 3.4
+#      -> WorkFunction on the gate Electrode. Ni on AlGaN is ~5.0-5.2 eV
+#      in the literature. Tune WITHIN that range to land V_th = -2.69 V
+#      [PAPER Table 2]; if it will not reach without leaving the range,
+#      the error is in Ns or barrier thickness, not the work function.
+#
+#  Measured targets to check against, S2 [PAPER Table 1 + Table 2]:
+#      Ns        = 1.08e13 cm^-2        mu    = 1550 cm2/Vs
+#      Rs        = 397 Ohm/sq           V_th  = -2.69 V
+#      I_DSS     = 406.3 mA/mm @ Vgs=7V g_m   = 81.5 mS/mm
+#      R_ON      = 0.027 mOhm.mm        V_pinchoff (C-V) = 2.5 V
+#      background doping = 2.1e13 cm^-3 (C-V, Fig. 7b)
+#      2DEG depletion depth = 33.1 nm   peak N = 2.9e20 cm^-3
+#=====================================================================

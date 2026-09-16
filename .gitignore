@@ -1,0 +1,17 @@
+# Raw/working folders not part of the published repo package
+/data/
+/scripts/
+/submission/
+/submission_extras/
+/txt/
+
+# Original reference-paper PDFs at root (copies live under reference-papers/)
+/Structural, optical, and electrical characterization and performance.pdf
+/Self-powered action in metal semiconductor-metal ultraviolet photodetectors based on AlGaN GaN high electron mobility transistor structures on different substrates.pdf
+
+# Broken/blank renders
+/figures/S2_band_access_zoom.png
+/figures/S2_view1_regions.png
+/figures/S2_view2_mesh_full.png
+/figures/S2_view3_zoom_2deg.png
+/figures/S2_view4_zoom_gateedge.png

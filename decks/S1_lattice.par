@@ -1,0 +1,58 @@
+# Crystal-axis orientation override for 2D HEMT simulation.
+#
+# Root cause found by diagnostic: DefaultParametersFromFile pulls the
+# generic Sentaurus MaterialDB AlGaN/GaN/AlN .par files, which default
+# to an IDENTITY crystal<->simulation axis mapping. For a 2D structure
+# (device lies in the X-Y plane, Z always 0) that puts the wurtzite
+# c-axis along simulation Z — a direction with zero physical extent —
+# so Piezoelectric_Polarization computes an interface charge divergence
+# of exactly 0 everywhere. Confirmed via cutline extraction (PE_Charge
+# column all-zero, no 2DEG spike in eDensity).
+#
+# Fix: this exact override ("Default orientation for 2D simulations
+# with Y-axis pointing down") is documented in the customized AlGaN.par
+# shipped with the Synopsys Applications_Library example
+# Power/GaN/GaN_AlGaN_Polarization/AlGaN.par (line ~1171) — our sde_S1
+# geometry uses the same convention (X=lateral, Y=depth downward).
+#
+# Load via File{ Parameter="S1_lattice.par" } + Math{ ParameterInheritance=Flatten }
+# (pattern confirmed in Power/GaN/pGate_HEMT/sdevice.par).
+
+LatticeParameters {
+    X = (1, 0, 0)
+    Y = (0, 0,-1)
+}
+
+# Sentaurus Device User Guide, Ch.26 "Thermionic Emission Model With
+# Fermi Statistics": "Always specify Formula=1 when Fermi statistics
+# is used. If Formula=1 is not set, the old Boltzmann-like thermionic
+# equations are used regardless, which can give incorrect results at
+# high carrier density." Our 2DEG is ~1e19-1e20 cm^-3, so this applies.
+ThermionicEmission {
+    Formula = 1
+}
+
+# Sentaurus Device User Guide Eq.1114: strain = (1-relax)*(a0-a)/a --
+# 'relax' is a strain-relaxation parameter, default is NOT zero in the
+# generic MaterialDB (AlGaN_Polarization reference app note: "Relaxation
+# factor is modified from default value 0.1 to 0 in the separate
+# parameter file to achieve the MAXIMUM piezoelectric polarization
+# charge due to strain"). We never overrode this, so we've been running
+# at reduced (partially relaxed) 2DEG charge the whole time -- likely
+# a real contributor to our simulated Ns (4.6e12 cm^-2) being about
+# half the paper's measured 8.8e12 cm^-2 for S1.
+Material = "AlGaN" {
+    Piezoelectric_Polarization {
+        relax = 0.0
+    }
+}
+Material = "GaN" {
+    Piezoelectric_Polarization {
+        relax = 0.0
+    }
+}
+Material = "AlN" {
+    Piezoelectric_Polarization {
+        relax = 0.0
+    }
+}
