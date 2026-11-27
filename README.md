@@ -1,5 +1,9 @@
 # TCAD Simulation of an AlGaN/GaN HEMT on Si(111) with AlGaN/AlN Superlattice Buffer
 
+> This work may be submitted to the IEEE for possible publication. Copyright may be transferred without notice, after which this version may no longer be accessible.
+>
+> **Please note.** The figures and results on this page are the author's own and are shown here for information. Do not copy, adapt or redistribute any part of this page without the author's written permission.
+
 **Author:** Tushar Dudeja
 **Tool:** Synopsys Sentaurus TCAD W-2024.09 (SDE, Sentaurus Device, Sentaurus Visual) — 2D, CLI batch mode
 
